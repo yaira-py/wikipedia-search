@@ -1,0 +1,65 @@
+import tkinter as tk
+from tkinter import messagebox,scrolledtext
+import urllib.request
+import urllib.parse
+import json
+
+class WikiSearchApp:
+   def __init__(self,root):
+      self.root=root
+      self.root.title('Wikipedia search engine')
+      self.root.geometry('500x600')
+      self.root.config(bg='#111827')
+      self.root.resizable(False,False)
+
+      title=tk.Label(self.root,text='Wikipedia Viewer',font=('helvetica',18,'bold'),bg="#111827",fg="#f9fafb")
+      title.pack(pady=15)
+      search_frame=tk.Frame(self.root, bg='#111827')
+      search_frame.pack(padx=20,fill='x')
+      self.search_entry=tk.Entry(search_frame,font=('helvetica',13),bg='#1f2937',fg='#ffffff',bd=0,insertbackground='white')
+      self.search_entry.grid(row=0,column=0,sticky='nsew',ipady=8,padx=(0,10))
+      search_frame.columnconfigure(0,weight=1)
+      search_btn=tk.Button(search_frame,text='Search',font=('helvetica',11,'bold'),bg='#10b981',fg='#ffffff',bd=0,activebackground="#053669",command=self.search_wiki)
+      search_btn.grid(row=0,column=1,ipadx=15,ipady=6)
+
+      self.result_area=scrolledtext.ScrolledText(self.root,font=('helvetica',11),bg='#1f2937',fg='#d1d5db',bd=0,wrap=tk.WORD,insertbackground='white')
+      self.result_area.pack(padx=20,pady=20,fill='both',expand=True)
+      self.result_area.insert(tk.END,'Type a topic above and click search...')
+      
+   def search_wiki(self):
+      query=self.search_entry.get().strip()
+      if not query:
+        messagebox.showwarning('empty input','pls type something to search for first!')
+        return
+      self.result_area.delete('1.0',tk.END)
+      self.result_area.insert(tk.END,'Querying wikipedia api...pls wait...\n')
+      self.root.update()
+      try:
+         import ssl
+         context=ssl._create_unverified_context()
+         encoded_query=urllib.parse.quote(query)
+         url = f"https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&exsentences=4&format=json&titles={encoded_query}"
+         req=urllib.request.Request(url,headers={'user-agent': 'WikiTkinterApp/1.0'})
+         with urllib.request.urlopen(req) as response:
+            data=json.loads(response.read().decode())
+            pages=data.get('query',{}).get('pages',{})
+            if not pages or '-1' in pages:
+               self.result_area.delete('1.0',tk.END)
+               self.result_area.insert(tk.END,f'No results found for"{query}",try another topic')
+               return
+            page_id=list(pages.keys())[0]
+            summary_text=pages[page_id].get('extract','').strip()
+            self.result_area.delete('1.0',tk.END)
+            if summary_text:
+               self.result_area.insert(tk.END,f'Results for {query}: \n\n{summary_text}')
+            else:
+               self.result_area.insert(tk.END,f'The article for {query} exists but has an empty summary overview')
+
+      except Exception:
+         self.result_area.delete('1.0',tk.END)
+         self.result_area.insert(tk.END,'Network Error: could not connect to wikipedia. check ur internet connetion')
+
+if __name__=='__main__':
+   window=tk.Tk()
+   app=WikiSearchApp(window)
+   window.mainloop()
